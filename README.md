@@ -28,7 +28,18 @@ A modern timetable editor for **Open Rails** and **ORTS INDIA** timetable mode (
 - **Export:** a printable working-time-table PDF, a picture (PNG), or an Excel workbook.
 - **Run in ORTS INDIA:** starts the timetable in the sim with the train you pick.
 
+- **Origin arrival:** the first station can have an arrival time too (the train waits on the platform from that time). Autofill sets it to the start time.
+
 Files stay fully compatible with Open Rails: same separator, encoding, BOM and line endings, and plain `HH:MM` times.
+
+## Updates
+
+In ORTS INDIA, a new version is offered by the tool updater in the launcher and installs itself. Otherwise download the setup again; it updates in place.
+
+**1.0.1**
+- The first station can have an arrival time.
+- Buttons no longer squeeze into or cover text on smaller windows; Back to all timetables is also at the top.
+- Fixed a stray "null" after times in the timetable matrix.
 
 ## Build from source
 
@@ -38,7 +49,7 @@ npx electron .                      # run
 npx electron-builder --win nsis     # setup in dist\
 ```
 
-Self-test: `electron . --shots=<folder> --route=<route folder> --path=<path id>` runs a scripted tour and writes screenshots plus `report.json`.
+Self-test: `electron . --shots=<folder> --route=<route folder> --path=<path id> [--size=1100x680]` runs a scripted tour and writes screenshots plus `report.json`.
 
 ## Licence
 

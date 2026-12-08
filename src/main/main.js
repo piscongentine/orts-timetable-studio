@@ -168,7 +168,9 @@ function runShots(dir) {
     setTimeout(() => app.quit(), 300);
   });
   win.webContents.once('did-finish-load', () => {
-    win.setBounds({ width: 1480, height: 920 });
+    const sz = String(arg('size') || '1480x920').split('x').map(Number);
+    win.setMinimumSize(800, 560);
+    win.setBounds({ width: sz[0] || 1480, height: sz[1] || 920 });
     win.showInactive();
     win.webContents.executeJavaScript('window.__startTour && window.__startTour(' + JSON.stringify({ route: arg('route'), path: arg('path'), consist: arg('consist'), timetable: arg('timetable') }) + ')');
   });

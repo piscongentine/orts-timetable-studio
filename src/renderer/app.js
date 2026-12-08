@@ -104,7 +104,7 @@ function trainDays(start, stops) {
   });
   return { days, problems, last: day };
 }
-const dayBadge = (n) => (n ? h('span', { class: 'pill day plain', title: n === 1 ? 'Next day: after midnight from the start' : n + ' days after the start' }, '+' + n) : null);
+const dayBadge = (n) => (n ? h('span', { class: 'pill day plain', title: n === 1 ? 'Next day: after midnight from the start' : n + ' days after the start' }, '+' + n) : '');
 // "+1" marks as plain text, for exports
 const dayTxt = (n) => (n ? ' (+' + n + ')' : '');
 function shiftT(t, min) {
@@ -436,7 +436,7 @@ function stepStops(body, setNext) {
     const q = lc(filter.value);
     const boxes = new Map();
     const refreshDays = () => {
-      const r = trainDays(W.startTime, sel.map((s, i) => ({ station: s.name, arr: i ? s.arr : '', dep: i < sel.length - 1 ? s.dep : '' })));
+      const r = trainDays(W.startTime, sel.map((s, i) => ({ station: s.name, arr: s.arr, dep: i < sel.length - 1 ? s.dep : '' })));
       sel.forEach((s, i) => { const b = boxes.get(s); if (!b) return; b.a.replaceChildren(dayBadge(r.days[i].a) || ''); b.d.replaceChildren(dayBadge(r.days[i].d) || ''); });
     };
     W.stations.forEach((s, i) => {
@@ -451,7 +451,7 @@ function stepStops(body, setNext) {
         h('td', { class: 'km' }, km(s.distance)),
         h('td', { class: 'km' }, s.platformLength == null ? '—' : s.platformLength.toFixed(0) + ' m'),
         h('td', null, fitPill(s.platformLength, trainLen)),
-        h('td', { class: 'nowrap' }, s.sel ? [timeInput(s.arr, (v) => { s.arr = v; refreshDays(); }, first ? '—' : 'HH:MM', first), aB] : h('span', { class: 'dim' }, '—')),
+        h('td', { class: 'nowrap' }, s.sel ? [timeInput(s.arr, (v) => { s.arr = v; refreshDays(); }, first ? 'optional' : 'HH:MM'), aB] : h('span', { class: 'dim' }, '—')),
         h('td', { class: 'nowrap' }, s.sel ? [timeInput(s.dep, (v) => { s.dep = v; refreshDays(); }, last ? '—' : 'HH:MM', last), dB] : h('span', { class: 'dim' }, '—'))));
     });
     refreshDays();
@@ -585,7 +585,7 @@ function stepTiming(body, setNext) {
   }
   function validate() {
     const missing = sel.filter((s, i) => (i > 0 && !validTime(s.arr)) || (i < sel.length - 1 && !validTime(s.dep)));
-    const tdays = trainDays(W.startTime, sel.map((s, i) => ({ station: s.name, arr: i ? s.arr : '', dep: i < sel.length - 1 ? s.dep : '' })));
+    const tdays = trainDays(W.startTime, sel.map((s, i) => ({ station: s.name, arr: s.arr, dep: i < sel.length - 1 ? s.dep : '' })));
     const back = tdays.problems[0];
     const ok = validTime(W.startTime) && !missing.length && !back;
     setNext(ok, !validTime(W.startTime) ? 'Set the start time' : missing.length ? missing.length + ' stop(s) still need times: run Autofill or type them in Stoppages' : back ? back.station + ': ' + back.text : tdays.last ? 'Runs past midnight: times marked +1 are the next day' : '');
@@ -598,7 +598,7 @@ function wizTrain() {
   return {
     name: safeName(W.trainName), path: W.path.id, consist: W.consist.id, start: W.startTime, note: W.note || '', dispose: W.dispose || '',
     pathOrder: W.pathInfo.stations.map((s) => s.name),
-    stops: sel.map((s, i) => ({ station: s.name, arr: i === 0 ? null : normTime(s.arr), dep: i === sel.length - 1 ? null : normTime(s.dep) })),
+    stops: sel.map((s, i) => ({ station: s.name, arr: normTime(s.arr) || null, dep: i === sel.length - 1 ? null : normTime(s.dep) })),
   };
 }
 function defaultTrainName() { return safeName(W.consist ? W.consist.id : W.path.id); }
@@ -730,7 +730,7 @@ function fromEditable(t) {
     stops: real.map((s, i) => {
       if (s.orig != null && !s.dirty) return { station: s.station, cell: s.orig };
       const first = i === 0; const last = i === real.length - 1;
-      return { station: s.station, cell: formatCell(first ? '' : normTime(s.arr), last ? '' : normTime(s.dep), s.extra) };
+      return { station: s.station, cell: formatCell(normTime(s.arr), last ? '' : normTime(s.dep), s.extra) };
     }),
   };
 }
@@ -853,12 +853,13 @@ async function openMatrix(route, scan, file) {
   const addBtn = h('button', { class: 'btn primary', onclick: () => startWizard('add', { route, scan, data, pending: [], edits: new Map() }) }, icon('plus'), 'Add New Train');
   const comments = data.rows[0].filter((c, i) => i > 0 && lc(c) === '#comment').length;
   show(h('div', { class: 'page', style: 'max-width:none' },
-    h('div', { class: 'page-head float-in' }, h('div', null, h('div', { class: 'eyebrow' }, route.title + '  ·  ACTIVITIES\\OpenRails'), h('h1', null, data.name)), h('span', { class: 'spacer' }),
+    h('div', { class: 'page-head float-in' }, h('div', null, h('div', { class: 'eyebrow' }, route.title + '  ·  ACTIVITIES\\OpenRails'), h('h1', null, data.name)),
+      h('div', { class: 'head-actions' }, h('button', { class: 'btn small ghost', onclick: () => renderOpen(route) }, icon('back'), 'All timetables'),
       h('span', { class: 'pill info plain' }, data.trains.length + ' trains'), h('span', { class: 'pill plain info' }, data.stations.length + ' station rows'),
       h('button', { class: 'btn small', onclick: () => openExport(route, scan, data) }, icon('share'), 'Export'),
       h('button', { class: 'btn small primary', onclick: () => openLaunch(route, data, file, M.selected) }, icon('play'), 'Run in ORTS INDIA'),
       h('button', { class: 'btn small', onclick: () => api.reveal(file) }, icon('folder'), 'Show file'),
-      h('button', { class: 'btn small', onclick: () => openMatrix(route, scan, file) }, icon('refresh'), 'Reload')),
+      h('button', { class: 'btn small', onclick: () => openMatrix(route, scan, file) }, icon('refresh'), 'Reload'))),
     h('div', { class: 'panel glass float-in', style: 'padding:16px' },
       h('div', { class: 'toolbar', style: 'margin-bottom:14px' }, editBtn, addBtn, h('span', { class: 'spacer' }), h('span', { class: 'note' }, comments ? comments + ' comment column(s) are kept as they are.  ' : '', 'Double-click a train to edit.'), trainFilter, stnFilter),
       box),
@@ -1134,7 +1135,7 @@ async function openEditor(train, ctx) {
     const timeStops = T.stops.filter(isTimeStop);
     const boxes = new Map();
     refreshDays = () => {
-      const r = trainDays(T.start, timeStops.map((s, i) => ({ station: s.station, arr: i ? s.arr : '', dep: i < timeStops.length - 1 ? (i === 0 && !s.dep ? s.arr : s.dep) : '' })));
+      const r = trainDays(T.start, timeStops.map((s, i) => ({ station: s.station, arr: s.arr, dep: i < timeStops.length - 1 ? s.dep : '' })));
       timeStops.forEach((s, i) => { const b = boxes.get(s); if (!b) return; b.a.replaceChildren(dayBadge(r.days[i].a) || ''); b.d.replaceChildren(dayBadge(r.days[i].d) || ''); });
       dayNote.replaceChildren(r.problems.length ? h('span', { class: 'pill warn' }, r.problems[0].station + ': ' + r.problems[0].text) : r.last ? h('span', { class: 'pill info plain' }, 'Runs past midnight · +1 = next day') : '');
     };
@@ -1142,13 +1143,15 @@ async function openEditor(train, ctx) {
       const st = info.get(lc(s.station));
       const ti = timeStops.indexOf(s);
       const first = ti === 0; const last = ti === timeStops.length - 1 && timeStops.length > 1;
+      // origin with one time: that time is the departure; the arrival box starts empty
+      if (first && !last && (!s.dep || s.dep === s.arr)) { s.dep = s.dep || s.arr; s.arr = ''; }
       const mark = () => { s.dirty = true; refreshDays(); };
       const aB = h('span', { class: 'daybox' }); const dB = h('span', { class: 'daybox' });
       if (isTimeStop(s)) boxes.set(s, { a: aB, d: dB });
       const del = h('button', { class: 'iconbtn', title: 'Remove stop', html: I.trash, onclick: () => { T.stops.splice(T.stops.indexOf(s), 1); drawStops(); } });
       const timeCells = isTimeStop(s) ? [
-        h('td', { class: 'nowrap' }, first ? h('span', { class: 'pill info plain' }, 'Origin') : [timeInput(s.arr, (v) => { s.arr = v; mark(); }, 'HH:MM'), aB]),
-        h('td', { class: 'nowrap' }, last ? h('span', { class: 'pill info plain' }, 'Destination') : [timeInput(first && !s.dep ? s.arr : s.dep, (v) => { s.dep = v; if (first) s.arr = v; mark(); }, 'HH:MM'), dB])]
+        h('td', { class: 'nowrap' }, timeInput(s.arr, (v) => { s.arr = v; mark(); }, first ? 'optional' : 'HH:MM'), aB, first ? h('span', { class: 'origin-tag' }, 'Origin arrival') : ''),
+        h('td', { class: 'nowrap' }, last ? h('span', { class: 'pill info plain' }, 'Destination') : [timeInput(s.dep, (v) => { s.dep = v; mark(); }, 'HH:MM'), dB])]
         : [h('td', { colspan: 2 }, h('span', { class: 'pill warn plain' }, 'Kept as written: ' + s.orig))];
       tb.append(h('tr', { class: 'anim on', style: 'animation-delay:' + Math.min(i, 30) * 14 + 'ms' },
         h('td', null, h('span', { class: 'node-dot' }), h('span', { class: 'stn-name' }, s.station), s.odd && isTimeStop(s) && !s.dirty ? h('span', { class: 'pill warn plain', style: 'margin-left:8px', title: 'Original cell: ' + s.orig }, 'custom cell') : null, !st && PI ? h('span', { class: 'pill warn plain', style: 'margin-left:8px' }, 'not on path') : null),
@@ -1204,7 +1207,7 @@ async function openEditor(train, ctx) {
       if (i < ts.length - 1 && s.dep && !validTime(s.dep)) { toast('Bad departure time', s.station + ': ' + s.dep, true); return; }
       if (!s.arr && !s.dep) { toast('Stop without a time', s.station + ' needs an arrival or departure time.', true); return; }
     }
-    const tdays = trainDays(T.start, ts.map((s, i) => ({ station: s.station, arr: i ? s.arr : '', dep: i < ts.length - 1 ? (i === 0 && !s.dep ? s.arr : s.dep) : '' })));
+    const tdays = trainDays(T.start, ts.map((s, i) => ({ station: s.station, arr: s.arr, dep: i < ts.length - 1 ? s.dep : '' })));
     if (tdays.problems.length) { toast('Time goes backwards', tdays.problems[0].station + ': ' + tdays.problems[0].text + '. A time after midnight is fine (it counts as the next day); this one is only a little earlier, so it looks like a typo.', true); return; }
     const ok = await ctx.onSave(T);
     if (ok !== false) m.close();
@@ -1362,7 +1365,7 @@ window.addEventListener('unhandledrejection', (e) => api.logError('promise', (e.
 // ---------------------------------------------------------------- test tour (--shots)
 window.__startTour = async (o) => {
   const rep = { steps: [], errors: [] };
-  const shot = async (n) => { await sleep(1100); await api.shot(n); rep.steps.push(n); };
+  const shot = async (n) => { await sleep(2200); await api.shot(n); rep.steps.push(n); };
   const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 30000)) { const v = fn(); if (v) return v; await sleep(150); } throw new Error('timeout'); };
   try {
     await waitFor(() => $('.hub-cards'));
@@ -1437,6 +1440,8 @@ window.__startTour = async (o) => {
     await waitFor(() => $('.modal .daybox'));
     await sleep(1800);
     await shot('14-editor-midnight');
+    { const mb = $('.modal .modal-body'); if (mb) mb.scrollTop = 520; }
+    await shot('15-editor-stops');
     modals.slice().forEach((c) => c());
     rep.file = (await E('timetables', { routeDir: route.dir })).find((t) => t.name === 'zz TTS selftest');
   } catch (e) { rep.errors.push(String(e && e.stack || e)); }

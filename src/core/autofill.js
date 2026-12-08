@@ -78,7 +78,8 @@ function autofill(stops, opts) {
   for (let i = 0; i < stops.length; i++) {
     const s = stops[i];
     if (i === 0) {
-      out.push({ name: s.name, arr: null, dep: t, dwell: 0 });
+      // origin: the train is on the platform at #start and leaves after the lead time
+      out.push({ name: s.name, arr: lead > 0 ? start : null, dep: t, dwell: lead });
       continue;
     }
     const rt = runTime(stops[i - 1].distance, s.distance, run);
