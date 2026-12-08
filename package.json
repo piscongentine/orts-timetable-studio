@@ -1,0 +1,48 @@
+{
+  "name": "orts-timetable-studio",
+  "productName": "ORTS Timetable Studio",
+  "version": "1.0.0",
+  "description": "Modern timetable editor for Open Rails / ORTS INDIA",
+  "author": "Piscongentine",
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "in.piscongentine.ortstimetablestudio",
+    "productName": "ORTS Timetable Studio",
+    "copyright": "Copyright ?? 2026 Piscongentine",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json", "!src/**/*.map"],
+    "asar": true,
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ORTS Timetable Studio",
+      "artifactName": "ORTS-Timetable-Studio-Setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "fileAssociations": [
+      { "ext": "timetable-or", "name": "Open Rails timetable", "description": "Open Rails timetable", "icon": "build/icon.ico", "role": "Editor" }
+    ]
+  }
+}
