@@ -65,7 +65,7 @@ class Timetable {
   setCell(r, c, v) {
     const row = this.rows[r];
     while (row.length <= c) row.push('');
-    row[c] = v == null ? '' : String(v);
+    row[c] = v == null ? '' : String(v).split(this.sep).join(' ');
   }
   get width() { return Math.max(...this.rows.map((r) => r.length)); }
 

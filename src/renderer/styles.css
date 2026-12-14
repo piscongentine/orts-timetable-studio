@@ -369,3 +369,12 @@ select.input option { background: #0b1430; color: var(--text); }
 .toast { max-width: 100%; }
 .origin-tag { display: block; font: 600 10px var(--ui); letter-spacing: .1em; text-transform: uppercase; color: #67e8f9; margin-top: 3px; }
 .panel .row, .modal .row { flex-wrap: wrap; row-gap: 10px; }
+
+/* update check + stop notes (1.0.2) */
+.upd-btn { -webkit-app-region: no-drag; margin-left: auto; background: rgba(52,211,153,.08); color: var(--em-3); border: 1px solid rgba(52,211,153,.25); border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.upd-btn:hover { background: rgba(52,211,153,.18); }
+.upd-btn.has { background: rgba(251,191,36,.15); color: #fbbf24; border-color: rgba(251,191,36,.45); }
+.note-btn { background: transparent; border: 1px dashed rgba(52,211,153,.35); color: var(--muted); border-radius: 8px; padding: 3px 9px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.note-btn.on { border-style: solid; color: #fbbf24; border-color: rgba(251,191,36,.5); background: rgba(251,191,36,.08); }
+.note-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 11px; color: #fbbf24; background: rgba(251,191,36,.12); cursor: help; }
+.note-area { width: 100%; min-height: 150px; resize: vertical; font-family: var(--mono, monospace); }

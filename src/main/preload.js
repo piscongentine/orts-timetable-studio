@@ -18,4 +18,6 @@ contextBridge.exposeInMainWorld('tts', {
   exportFile: (o) => ipcRenderer.invoke('export', o),
   shot: (n) => ipcRenderer.invoke('shot', n),
   tourDone: (r) => ipcRenderer.invoke('tourDone', r),
+  checkUpdate: () => ipcRenderer.invoke('checkUpdate'),
+  installUpdate: (url, name) => ipcRenderer.invoke('installUpdate', url, name),
 });

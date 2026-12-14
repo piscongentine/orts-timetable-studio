@@ -152,6 +152,34 @@ ipcMain.handle('export', async (e, { kind, name, html, sheets }) => {
   } finally { w.destroy(); }
   return file;
 });
+// ---- updates: latest GitHub release of the Studio; the setup is downloaded and run on request
+const UPDATE_REPO = 'piscongentine/orts-timetable-studio';
+function newer(a, b) {
+  const p = (v) => String(v || '').replace(/^v/i, '').split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  const x = p(a); const y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+ipcMain.handle('checkUpdate', async () => {
+  const { net } = require('electron');
+  const res = await net.fetch('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', { headers: { 'User-Agent': 'ORTS-Timetable-Studio', Accept: 'application/vnd.github+json' } });
+  if (!res.ok) throw new Error('GitHub answered ' + res.status);
+  const rel = await res.json();
+  const asset = (rel.assets || []).find((a) => /setup.*\.exe$/i.test(a.name)) || (rel.assets || []).find((a) => /\.exe$/i.test(a.name));
+  return { current: app.getVersion(), latest: String(rel.tag_name || '').replace(/^v/i, ''), newer: newer(rel.tag_name, app.getVersion()), page: rel.html_url, notes: rel.body || '', asset: asset ? { name: asset.name, url: asset.browser_download_url, size: asset.size } : null };
+});
+ipcMain.handle('installUpdate', async (e, url, name) => {
+  if (!/^https:\/\/github\.com\/piscongentine\/orts-timetable-studio\/releases\/download\//.test(url)) throw new Error('Not a Studio release download');
+  const { net } = require('electron');
+  const res = await net.fetch(url, { headers: { 'User-Agent': 'ORTS-Timetable-Studio' } });
+  if (!res.ok) throw new Error('Download failed: ' + res.status);
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tts-update-'));
+  const file = path.join(dir, path.basename(name || 'ORTS-Timetable-Studio-Setup.exe'));
+  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  require('child_process').spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
+  setTimeout(() => app.quit(), 800);
+  return file;
+});
 ipcMain.handle('getSetting', (e, k) => readSettings()[k]);
 ipcMain.handle('setSetting', (e, k, v) => { const s = readSettings(); s[k] = v; writeSettings(s); });
 

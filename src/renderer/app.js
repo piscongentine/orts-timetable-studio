@@ -79,6 +79,27 @@ function formatCell(arr, dep, extra) {
   if (extra) s += (s ? ' ' : '') + extra;
   return s;
 }
+// ---- stop notes: "$note=<text>" commands in a station cell, shown to the driver in ORTS INDIA (0.009.1DI+).
+// Other Open Rails versions ignore unknown commands, so the file stays loadable everywhere.
+function splitNotes(extra) {
+  const notes = []; const rest = [];
+  String(extra || '').split('$').map((x) => x.trim()).filter(Boolean).forEach((p) => {
+    if (/^note\s*=/i.test(p)) { const t = p.slice(p.indexOf('=') + 1).trim(); if (t) notes.push(t); } else rest.push(p);
+  });
+  return { notes, rest: rest.length ? '$' + rest.join(' $') : '' };
+}
+const cleanNote = (t) => String(t || '').replace(/[;$\t\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+function joinExtra(rest, notes) {
+  const n = (notes || []).map(cleanNote).filter(Boolean).map((t) => '$note=' + t).join(' ');
+  return [String(rest || '').trim(), n].filter(Boolean).join(' ');
+}
+const REVERSAL_PRESET = [
+  'Locopilot: uncouple the loco from the coaches (F9 Train Operations, click the coupler behind the loco)',
+  'Loco only: drive ahead over the points to the reversal point and stop (Tab for permission if the signal is red)',
+  'Change direction and run along the loop line past the rake, stop clear of the points',
+  'Change direction again and come back onto the rake, touch it at walking speed to couple',
+  'Coupled: release brakes, do the brake test and depart in the opposite direction',
+];
 const safeName = (s) => String(s || '').replace(/[;,\t]/g, ' ').replace(/^#+/, '').trim();
 
 // ---- midnight (same rule as engine.timeline): times only move forward; a time more than 12 h "earlier"
@@ -719,7 +740,8 @@ function toEditable(t) {
     col: t.col, name: t.name, path: t.path, consist: t.consist, start: t.start, note: t.note, dispose: t.dispose,
     stops: t.stops.map((s) => {
       const p = parseCell(s.value);
-      return { station: s.station, arr: p.arr || '', dep: p.dep || '', extra: p.extra || '', orig: s.value, kind: p.kind, odd: !!p.odd || p.kind === 'other' || p.kind === 'pass', dirty: false };
+      const sn = splitNotes(p.extra);
+      return { station: s.station, arr: p.arr || '', dep: p.dep || '', extra: sn.rest, notes: sn.notes, orig: s.value, kind: p.kind, odd: !!p.odd || p.kind === 'other' || p.kind === 'pass', dirty: false };
     }),
   };
 }
@@ -730,7 +752,7 @@ function fromEditable(t) {
     stops: real.map((s, i) => {
       if (s.orig != null && !s.dirty) return { station: s.station, cell: s.orig };
       const first = i === 0; const last = i === real.length - 1;
-      return { station: s.station, cell: formatCell(normTime(s.arr), last ? '' : normTime(s.dep), s.extra) };
+      return { station: s.station, cell: formatCell(normTime(s.arr), last ? '' : normTime(s.dep), joinExtra(s.extra, s.notes)) };
     }),
   };
 }
@@ -790,7 +812,9 @@ function cellView(v, day) {
     const td = h('td', { class: 't' });
     if (p.arr && p.dep && p.arr !== p.dep) td.append(h('span', { class: 'a' }, p.arr), dayBadge(day && day.a), ' – ', h('span', { class: 'd' }, p.dep), dayBadge(day && day.d));
     else td.append(h('span', { class: 'd' }, p.arr || p.dep), dayBadge(day && (day.a || day.d)));
-    if (p.extra) td.append(h('span', { class: 'dim' }, ' ' + p.extra));
+    const sn = splitNotes(p.extra);
+    if (sn.rest) td.append(h('span', { class: 'dim' }, ' ' + sn.rest));
+    if (sn.notes.length) td.append(h('span', { class: 'note-tag', title: sn.notes.map((n, i) => (i + 1) + ') ' + n).join('\n') }, 'note' + (sn.notes.length > 1 ? ' ×' + sn.notes.length : '')));
     return td;
   }
   return h('td', { class: v ? 'o' : '' }, v || '');
@@ -920,7 +944,7 @@ async function exportModel(route, scan, data) {
     const s = t.stops.find((x) => lc(x.station) === lc(name));
     if (!s || !s.orig) return null;
     const pc = parseCell(s.orig); const d = days.get(t).get(lc(name)) || {};
-    if (pc.kind === 'stop' && !pc.odd) return { arr: pc.arr, dep: pc.arr !== pc.dep ? pc.dep : '', ad: d.a || 0, dd: d.d || 0, extra: pc.extra || '' };
+    if (pc.kind === 'stop' && !pc.odd) return { arr: pc.arr, dep: pc.arr !== pc.dep ? pc.dep : '', ad: d.a || 0, dd: d.d || 0, extra: (() => { const sn = splitNotes(pc.extra); return [sn.rest, sn.notes.length ? 'Note: ' + sn.notes.join(' / ') : ''].filter(Boolean).join(' '); })() };
     return { raw: s.orig };
   };
   const rows = order.filter((n) => trains.some((t) => cell(t, n)));
@@ -1158,9 +1182,11 @@ async function openEditor(train, ctx) {
         h('td', { class: 'km' }, st ? km(st.distance) : '—'),
         h('td', { class: 'km' }, st && st.platformLength != null ? st.platformLength.toFixed(0) + ' m' : '—'),
         h('td', null, st ? fitPill(st.platformLength, tl) : h('span', { class: 'dim' }, '—')),
-        timeCells, h('td', { style: 'width:40px' }, del)));
+        timeCells,
+        h('td', { class: 'nowrap' }, isTimeStop(s) ? h('button', { class: 'note-btn' + (s.notes && s.notes.length ? ' on' : ''), title: (s.notes || []).join('\n') || 'Add a note for the driver at this stop', onclick: () => editNotes(s) }, s.notes && s.notes.length ? 'Note ×' + s.notes.length : '+ Note') : ''),
+        h('td', { style: 'width:40px' }, del)));
     });
-    const wrap = h('div', { class: 'table-wrap scroll', style: 'max-height:42vh' }, h('table', { class: 'tt' }, h('thead', null, h('tr', null, h('th', null, 'Station'), h('th', null, 'Km'), h('th', null, 'Platform'), h('th', null, 'Consist fit'), h('th', null, 'Arrival'), h('th', null, 'Departure'), h('th', null, ''))), tb));
+    const wrap = h('div', { class: 'table-wrap scroll', style: 'max-height:42vh' }, h('table', { class: 'tt' }, h('thead', null, h('tr', null, h('th', null, 'Station'), h('th', null, 'Km'), h('th', null, 'Platform'), h('th', null, 'Consist fit'), h('th', null, 'Arrival'), h('th', null, 'Departure'), h('th', null, 'Driver note'), h('th', null, ''))), tb));
     magnetic(wrap);
     stopsBox.append(T.stops.length ? wrap : h('div', { class: 'empty' }, 'No stops yet. Add stations from the path.'));
     refreshDays();
@@ -1171,7 +1197,7 @@ async function openEditor(train, ctx) {
       const free = PI.stations.filter((s) => !used.has(lc(s.name)));
       const add = combo({ placeholder: free.length ? 'Add a stop: ' + free.length + ' stations left on this path…' : 'Every station on this path already has a stop', items: free.map((s) => ({ value: s.name, label: s.name, sub: km(s.distance) + ' km', meta: s.platformLength != null ? s.platformLength.toFixed(0) + ' m' : '? m', data: s })), onPick: (it) => {
         const d = it.data.distance;
-        const stop = { station: it.data.name, arr: '', dep: '', extra: '', orig: null, kind: 'stop', dirty: true };
+        const stop = { station: it.data.name, arr: '', dep: '', extra: '', notes: [], orig: null, kind: 'stop', dirty: true };
         const dist = new Map(PI.stations.map((s) => [lc(s.name), s.distance]));
         let at = T.stops.findIndex((s) => dist.has(lc(s.station)) && dist.get(lc(s.station)) > d);
         if (at < 0) at = T.stops.length;
@@ -1180,6 +1206,22 @@ async function openEditor(train, ctx) {
       } });
       addBox.append(add);
     }
+  }
+  // Note for the driver at a stop: one step per line, written as $note= commands in the station cell
+  function editNotes(s) {
+    const area = h('textarea', { class: 'input note-area', placeholder: 'One step per line, e.g.\nLocopilot: uncouple the loco\nRun round on the loop line\nCouple at the other end' });
+    area.value = (s.notes || []).join('\n');
+    const body = h('div', { class: 'col' },
+      h('div', { class: 'note' }, 'Shown in ORTS INDIA when the train reaches ', h('b', null, s.station), ' (message on arrival and in the F10 Station window). Each line is one step.'),
+      area,
+      h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap' },
+        h('button', { class: 'btn small', onclick: () => { area.value = REVERSAL_PRESET.join('\n'); } }, icon('refresh'), 'Loco reversal (run round) steps'),
+        h('button', { class: 'btn small ghost', onclick: () => { area.value = ''; } }, icon('trash'), 'Clear')),
+      h('div', { class: 'note' }, 'Loco reversal in timetable mode: ORTS INDIA lets the player uncouple while stopped (F9) and couples again when the loco touches the coaches at walking speed. Build the run-round moves into the path with reversal points.'));
+    const nm = modal({ title: 'Driver note · ' + s.station, eyebrow: 'Stop note', body, narrow: true, foot: [h('span', { class: 'spacer' }), h('button', { class: 'btn ghost', onclick: () => nm.close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => {
+      s.notes = area.value.split(/\r?\n/).map(cleanNote).filter(Boolean);
+      s.dirty = true; nm.close(); drawStops();
+    } }, icon('check'), 'Use note')] });
   }
   async function autofillEditor() {
     if (!PI) { toast('Path needed', 'Autofill needs the train path to measure distances.', true); return; }
@@ -1336,6 +1378,28 @@ async function openChart(pi, stops, title, start) {
 }
 
 // ---------------------------------------------------------------- boot
+// ---------------------------------------------------------------- updates
+async function checkUpdates(quiet) {
+  const btn = $('#updBtn');
+  try {
+    if (!quiet) btn.textContent = 'Checking…';
+    const u = await api.checkUpdate();
+    if (!u.newer) { btn.textContent = 'Updates'; btn.classList.remove('has'); if (!quiet) toast('You have the latest version', 'ORTS Timetable Studio ' + u.current); return; }
+    btn.textContent = 'Update ' + u.latest; btn.classList.add('has');
+    if (quiet) { toast('Update available', 'ORTS Timetable Studio ' + u.latest + ' is out. Click the Update button at the top.'); return; }
+    const status = h('div', { class: 'note' }, u.asset ? 'Setup: ' + u.asset.name + (u.asset.size ? ' (' + (u.asset.size / 1048576).toFixed(1) + ' MB)' : '') : 'No setup file on the release; open the release page.');
+    const body = h('div', { class: 'col' }, h('div', null, 'You have ', h('b', null, u.current), ', the latest is ', h('b', null, u.latest), '.'), h('pre', { class: 'note', style: 'white-space:pre-wrap;max-height:40vh;overflow:auto' }, u.notes || ''), status);
+    const m = modal({ title: 'Update to ' + u.latest, eyebrow: 'Updates', body, narrow: true, foot: [
+      h('button', { class: 'btn ghost', onclick: () => api.openExternal(u.page) }, 'Release page'), h('span', { class: 'spacer' }),
+      h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Later'),
+      u.asset ? h('button', { class: 'btn primary', onclick: async () => { status.textContent = 'Downloading… the Studio closes and the setup starts when done. Save your work first.'; try { await api.installUpdate(u.asset.url, u.asset.name); } catch (e) { status.textContent = 'Download failed: ' + e.message; } } }, icon('save'), 'Download and install') : null] });
+  } catch (e) {
+    btn.textContent = 'Updates';
+    if (!quiet) toast('Could not check for updates', e.message + ' (are you online?)', true);
+  }
+}
+$('#updBtn').addEventListener('click', () => checkUpdates(false));
+
 async function boot() {
   try {
     S.info = await api.appInfo();
@@ -1344,6 +1408,7 @@ async function boot() {
     S.routes = S.roots.length ? await E('routes', { roots: S.roots }) : [];
   } catch (e) { report('boot', e); }
   renderHub();
+  if (!S.info.test) setTimeout(() => checkUpdates(true), 4000);
   // Opened from ORTS INDIA (Tools → Timetable Editor) or with a timetable file: go straight there
   try {
     const st = S.info.test ? null : await api.startup();
